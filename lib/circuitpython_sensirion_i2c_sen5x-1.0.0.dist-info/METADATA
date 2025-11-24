@@ -1,0 +1,74 @@
+Metadata-Version: 2.4
+Name: circuitpython-sensirion-i2c-sen5x
+Version: 1.0.0
+Summary: I2C Driver for Sensirion SEN5x Sensors. Fork of official python driver.
+Home-page: https://github.com/good-enough-technology/CircuitPython_sensirion_i2c_sen5x
+Author: Sensirion
+Author-email: info@sensirion.com
+License: BSD
+Keywords: sensirion i2c sen5x sen50 sen54 sen55 driver
+Classifier: Intended Audience :: Developers
+Classifier: License :: OSI Approved :: BSD License
+Classifier: Programming Language :: Python :: 3.5
+Classifier: Programming Language :: Python :: 3.6
+Classifier: Programming Language :: Python :: 3.7
+Classifier: Programming Language :: Python :: 3.8
+Classifier: Programming Language :: Python :: 3.9
+Classifier: Programming Language :: Python :: 3.10
+Classifier: Topic :: System :: Hardware :: Hardware Drivers
+Requires-Python: >=3.5
+License-File: LICENSE
+Requires-Dist: sensirion-i2c-driver<2.0,>=1.0.0
+Provides-Extra: test
+Requires-Dist: flake8~=3.9.2; extra == "test"
+Requires-Dist: pytest~=5.4.3; extra == "test"
+Requires-Dist: pytest-cov~=2.12.1; extra == "test"
+Requires-Dist: sensirion-shdlc-sensorbridge~=0.1.1; extra == "test"
+Dynamic: author
+Dynamic: author-email
+Dynamic: classifier
+Dynamic: description
+Dynamic: home-page
+Dynamic: keywords
+Dynamic: license
+Dynamic: license-file
+Dynamic: provides-extra
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
+
+sensirion-i2c-sen5x
+===================
+
+This package contains the driver for the Sensirion SEN5x sensors using
+the I²C interface.
+
+The driver provides all I²C commands as Python methods and handles all the
+low-level things like type conversions, CRC calculation, error handling
+etc.
+
+
+Installation and Usage
+----------------------
+
+The user manual is available at 
+https://good-enough-technology.github.io/circuitpython-sensirion-i2c-sen5x/.
+
+
+Attribution
+-----------
+
+This library is a fork of the official python library from Sensirion, to 
+add support for CircuitPython on embedded devices and linux SBCs.
+
+CHANGELOG
+---------
+
+0.1.1
+:::::
+- Fix encoding of ``long_description`` in ``setup.py`` on Windows, leading
+  to rendering issues on pypi.org
+
+0.1.0
+:::::
+- Initial release
