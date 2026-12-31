@@ -17,7 +17,7 @@ from adafruit_httpserver import (
     Server,
 )
 from adafruit_bitmap_font import bitmap_font
-from adafruit_display_text import bitmap_label, label, scrolling_label
+from adafruit_display_text import bitmap_label, label
 from air_quality_eeprom_logger import AirQualityEEPROMLogger, AirQuality
 from air_quality_api import AirQualityAPI
 
@@ -189,9 +189,10 @@ async def handle_http_requests(task_status):
             pool_result = server.poll()
             if pool_result == REQUEST_HANDLED_RESPONSE_SENT:
                 log.debug("HTTP: Request handled")
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.02)
         except OSError as error:
             log.error(error)
+            await asyncio.sleep(0.1)
             continue
     server.stop()
         
@@ -234,7 +235,10 @@ air_quality_pm10p0_microgram_per_cubic_meter {air_quality_data.pm10p0}
     return Response(
         request,
         metrics,
-        headers = Headers({"Content-Type": "text/plain; version=0.0.4; charset=utf-8"}))
+        headers=Headers({
+            "Content-Type": "text/plain; version=0.0.4; charset=utf-8",
+            "Connection": "close"
+        }))
 
 # TODO: Task to periodically check for WiFi connection
 # TODO: Task to update time from NTP server
