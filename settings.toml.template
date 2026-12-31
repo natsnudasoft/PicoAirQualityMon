@@ -1,3 +1,6 @@
 #Remove .templete from the filename and add the WiFi details you wish to connect to below
 WIFI_SSID = ""
 WIFI_PASSWORD = ""
+API_UPDATE_PASSWORD = ""
+PICO_IP = ""
+CIRCUITPYTHON_VERSION = "11.0.1"

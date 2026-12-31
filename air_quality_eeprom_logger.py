@@ -41,8 +41,8 @@ class AirQualityEEPROMLogger:
     def __init__(self, eeprom: EEPROM_I2C, log: Logger):
         self._eeprom = eeprom
         self.__log = log
-        self._log_start_index = int.from_bytes(eeprom[4092:4094])
-        self._current_log_count = int.from_bytes(eeprom[4094:4096])
+        self._log_start_index = int.from_bytes(eeprom[4092:4094], "big")
+        self._current_log_count = int.from_bytes(eeprom[4094:4096], "big")
         self.__log.debug("AirQualityEEPROMLogger: Log Start: %s, Log Count: %s", self._log_start_index, self._current_log_count)
         
     def read_ordered_logs(self):
@@ -89,11 +89,11 @@ class AirQualityEEPROMLogger:
         index = self.__write_float(index, air_quality.voc_index)
         if self._current_log_count < _MAX_LOG_COUNT:
             self._current_log_count += 1
-            self._eeprom[4094:4096] = self._current_log_count.to_bytes(2)
+            self._eeprom[4094:4096] = self._current_log_count.to_bytes(2, "big")
         else:
             # Start overwriting existing logs if full.
             self._log_start_index = (self._log_start_index + 1) % _MAX_LOG_COUNT
-            self._eeprom[4092:4094] = self._log_start_index.to_bytes(2)
+            self._eeprom[4092:4094] = self._log_start_index.to_bytes(2, "big")
             
     def reset_logs(self):
         self.__log.debug("CAT24C32: Clearing EEPROM...")
@@ -121,7 +121,7 @@ class AirQualityEEPROMLogger:
         return self.__write_value(index, value, 8)
         
     def __write_value(self, index, value, size_bytes):
-        self._eeprom[index:index + size_bytes] = value.to_bytes(size_bytes)
+        self._eeprom[index:index + size_bytes] = value.to_bytes(size_bytes, "big")
         return index + size_bytes
         
     def __write_float(self, index, value):
@@ -138,7 +138,7 @@ class AirQualityEEPROMLogger:
         return self.__read_value(index, 8, air_quality_array)
     
     def __read_value(self, index, size_bytes, air_quality_array: []):
-        air_quality_array.append(int.from_bytes(self._eeprom[index:index + size_bytes]))
+        air_quality_array.append(int.from_bytes(self._eeprom[index:index + size_bytes], "big"))
         return index + size_bytes
         
     def __read_float(self, index, air_quality_array: []):

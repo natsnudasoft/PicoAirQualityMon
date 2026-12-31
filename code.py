@@ -183,12 +183,14 @@ async def udpate_display(display, air_quality_label, task_status):
         log.debug("Display: Refreshed")
         await asyncio.sleep(5)
 
-async def handle_http_requests(task_status):
+async def handle_http_requests(task_status, air_quality_api):
     while not task_status.cancelled:
         try:
             pool_result = server.poll()
             if pool_result == REQUEST_HANDLED_RESPONSE_SENT:
                 log.debug("HTTP: Request handled")
+            if air_quality_api.pending_writes:
+                air_quality_api.flush_writes()
             await asyncio.sleep(0.02)
         except OSError as error:
             log.error(error)
@@ -320,7 +322,7 @@ async def main():
         update_air_quality_log(air_quality_logger, log_period_ns, task_status))
     update_display_task = asyncio.create_task(
         udpate_display(display, air_quality_label, task_status))
-    handle_http_requests_task = asyncio.create_task(handle_http_requests(task_status))
+    handle_http_requests_task = asyncio.create_task(handle_http_requests(task_status, air_quality_api))
     wifi_monitor_task = asyncio.create_task(monitor_wifi_connection(task_status))
     
     # Task will run forever
