@@ -195,6 +195,29 @@ async def handle_http_requests(task_status):
             await asyncio.sleep(0.1)
             continue
     server.stop()
+
+async def monitor_wifi_connection(task_status):
+    disconnected_checks = 0
+    while not task_status.cancelled:
+        if not wifi.radio.connected or wifi.radio.ipv4_address is None:
+            disconnected_checks += 1
+            if disconnected_checks >= 2:
+                log.warning("WiFi still down after 30s. Reconnecting...")
+                try:
+                    if disconnected_checks >= 5:
+                        log.warning("Resetting WiFi radio...")
+                        wifi.radio.enabled = False
+                        await asyncio.sleep(1)
+                        wifi.radio.enabled = True
+                        await asyncio.sleep(1)
+                    wifi.radio.connect(WIFI_SSID, WIFI_PASSWORD)
+                    disconnected_checks = 0
+                    log.info("WiFi reconnected: %s", wifi.radio.ipv4_address)
+                except Exception as e:
+                    log.error("WiFi reconnect failed: %s", e)
+        else:
+            disconnected_checks = 0
+        await asyncio.sleep(15)
         
 @server.route("/")
 def base(request: Request):
@@ -243,9 +266,10 @@ air_quality_pm10p0_microgram_per_cubic_meter {air_quality_data.pm10p0}
 # TODO: Task to periodically check for WiFi connection
 # TODO: Task to update time from NTP server
 async def main():
-    log.info("Connecting to: %s", WIFI_SSID)
-    wifi.radio.connect(WIFI_SSID, WIFI_PASSWORD)
-    log.info("WiFi connected: %s", wifi.radio.connected)
+    if not wifi.radio.connected:
+        log.info("Connecting to: %s", WIFI_SSID)
+        wifi.radio.connect(WIFI_SSID, WIFI_PASSWORD)
+    log.info("WiFi connected: %s (%s)", wifi.radio.connected, wifi.radio.ipv4_address)
     server.start(str(wifi.radio.ipv4_address), 80)
     
     displayio.release_displays()
@@ -297,6 +321,7 @@ async def main():
     update_display_task = asyncio.create_task(
         udpate_display(display, air_quality_label, task_status))
     handle_http_requests_task = asyncio.create_task(handle_http_requests(task_status))
+    wifi_monitor_task = asyncio.create_task(monitor_wifi_connection(task_status))
     
     # Task will run forever
     await asyncio.gather(
@@ -305,7 +330,8 @@ async def main():
         sht4x_update_task,
         update_air_quality_log_task,
         update_display_task,
-        handle_http_requests_task)
+        handle_http_requests_task,
+        wifi_monitor_task)
     
     air_quality_logs = air_quality_logger.read_ordered_logs()
     for air_quality_log in air_quality_logs:
