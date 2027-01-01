@@ -1,4 +1,5 @@
 import os
+import gc
 import time
 import asyncio
 import wifi
@@ -165,6 +166,7 @@ async def update_air_quality_log(air_quality_logger, log_period_ns, task_status)
             previous_log_time = current_log_time
             air_quality_data.timestamp = time.time()
             air_quality_logger.log_air_quality(air_quality_data)
+            gc.collect()
         await asyncio.sleep(2.5)
     
 async def udpate_display(display, air_quality_label, task_status):
@@ -181,6 +183,7 @@ async def udpate_display(display, air_quality_label, task_status):
             air_quality_data.pm10p0)
         display.refresh()
         log.debug("Display: Refreshed")
+        gc.collect()
         await asyncio.sleep(5)
 
 async def handle_http_requests(task_status, air_quality_api):
@@ -189,13 +192,17 @@ async def handle_http_requests(task_status, air_quality_api):
             pool_result = server.poll()
             if pool_result == REQUEST_HANDLED_RESPONSE_SENT:
                 log.debug("HTTP: Request handled")
+                gc.collect()
             if air_quality_api.pending_writes:
                 air_quality_api.flush_writes()
             await asyncio.sleep(0.02)
+        except MemoryError as error:
+            gc.collect()
+            log.error("HTTP MemoryError (recovered via gc.collect): %s", error)
+            await asyncio.sleep(0.1)
         except OSError as error:
             log.error(error)
             await asyncio.sleep(0.1)
-            continue
     server.stop()
 
 async def monitor_wifi_connection(task_status):
@@ -227,6 +234,7 @@ def base(request: Request):
 
 @server.route("/metrics")
 def metrics_route(request: Request):
+    gc.collect()
     metrics = f"""
 # HELP air_quality_co2_ppm Concentration of CO2 (ppm)
 # TYPE air_quality_co2_ppm gauge
