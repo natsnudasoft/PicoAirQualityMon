@@ -299,7 +299,7 @@ async def main():
     scd4x = create_scd4x_device(i2c)
     sen5x = create_sen5x_device(i2c)
     
-    air_quality_api = AirQualityAPI(server, display, sht4x, scd4x, sen5x, log)
+    air_quality_api = AirQualityAPI(server, display, sht4x, scd4x, sen5x, air_quality_logger, log)
     air_quality_api.setup_routes()
     
     sen5x.device_reset()

@@ -86,6 +86,8 @@ CIRCUITPYTHON_VERSION = "11.0.1"
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | None | Serves `static/index.htm` |
 | `GET` | `/metrics` | None | Prometheus text-format metrics (`CO2`, `VOC`, `Temp`, `RH`, `PM`) |
+| `GET` | `/api/v1/logs` | None | Returns ordered EEPROM log entries (supports `?limit=N`) |
+| `POST` | `/api/v1/logs/reset` | `X-Update-Token` | Clears all stored EEPROM logs |
 | `GET` | `/api/v1/system/status` | None | Filesystem mode, uptime, free RAM, CPU temp, Wi-Fi RSSI, sensor config |
 | `POST` | `/api/v1/system/update` | `X-Update-Token` | Queues a file (`X-Filename`) for deferred flash write |
 | `GET` | `/api/v1/system/update_status` | None | Reports `pending_writes` queue depth and `last_write_error` |
