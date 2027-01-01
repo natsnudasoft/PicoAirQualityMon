@@ -1,9 +1,309 @@
-<html>
-    <head>
-        <title>PicoAirQualityMon</title>
-    </head>
-    <body>
-        Exporter for prometheus, find metrics at <a href="/metrics">/metrics</a>
-    </body>
-</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pico Air Quality Monitor</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 1.25rem;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+    }
+    h1 { font-size: 1.35rem; margin: 0; }
+    .controls { display: flex; gap: 0.5rem; align-items: center; }
+    button {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.85rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    button:hover { border-color: var(--accent); }
+    button.danger { border-color: var(--danger); color: #fecaca; }
+    button.danger:hover { background: rgba(239, 68, 68, 0.2); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.9rem;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 0.35rem;
+    }
+    .card-title { font-size: 0.85rem; color: var(--muted); }
+    .card-val { font-size: 1.25rem; font-weight: 600; }
+    .card-sub { font-size: 0.75rem; color: var(--muted); margin-bottom: 0.35rem; }
+    svg.spark { width: 100%; height: 70px; display: block; overflow: visible; }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 0.55rem 0.75rem; text-align: right; border-bottom: 1px solid var(--border); }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 500; }
+    #status { font-size: 0.8rem; color: var(--muted); margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Pico Air Quality Monitor</h1>
+    <div class="controls">
+      <button onclick="loadSystemStatus(); loadLiveMetrics(); loadLogs();">Refresh</button>
+      <button class="danger" onclick="resetLogs()">Reset Logs</button>
+    </div>
+  </header>
 
+  <div id="sys-bar" style="display:flex; flex-wrap:wrap; gap:1.25rem; font-size:0.8rem; color:var(--muted); background:var(--card); border:1px solid var(--border); border-radius:6px; padding:0.55rem 0.85rem; margin-bottom:0.85rem;">
+    <span>Free RAM: <strong id="sys-free" style="color:var(--text);">--</strong></span>
+    <span>Used RAM: <strong id="sys-used" style="color:var(--text);">--</strong></span>
+    <span>CPU Temp: <strong id="sys-cpu" style="color:var(--text);">--</strong></span>
+    <span>Wi-Fi RSSI: <strong id="sys-rssi" style="color:var(--text);">--</strong></span>
+    <span>Uptime: <strong id="sys-up" style="color:var(--text);">--</strong></span>
+  </div>
+
+  <div id="status">Loading logs...</div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-header"><span class="card-title">CO₂ (ppm)</span><span class="card-val" id="val-co2">--</span></div>
+      <div class="card-sub">SCD40 NDIR</div>
+      <svg class="spark" id="chart-co2" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">VOC Index</span><span class="card-val" id="val-voc">--</span></div>
+      <div class="card-sub" id="sub-voc">Baseline = 100</div>
+      <svg class="spark" id="chart-voc" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Temperature (°C)</span><span class="card-val" id="val-temp">--</span></div>
+      <div class="card-sub">SHT45 Primary</div>
+      <svg class="spark" id="chart-temp" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Humidity (%)</span><span class="card-val" id="val-rh">--</span></div>
+      <div class="card-sub">SHT45 Primary</div>
+      <svg class="spark" id="chart-rh" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">PM2.5 (µg/m³)</span><span class="card-val" id="val-pm25">--</span></div>
+      <div class="card-sub">SEN54 Particulate</div>
+      <svg class="spark" id="chart-pm25" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>CO₂</th>
+          <th>VOC</th>
+          <th>Temp (°C)</th>
+          <th>RH (%)</th>
+          <th>PM1.0</th>
+          <th>PM2.5</th>
+          <th>PM4.0</th>
+          <th>PM10</th>
+        </tr>
+      </thead>
+      <tbody id="log-rows"></tbody>
+    </table>
+  </div>
+
+  <script>
+    function fmtUptime(sec) {
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      return d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
+    }
+
+    async function loadSystemStatus() {
+      try {
+        const res = await fetch("/api/v1/system/status");
+        const data = await res.json();
+        if (data.system) {
+          const s = data.system;
+          const freeKiB = s.free_ram_kib;
+          const usedKiB = s.used_ram_kib;
+          document.getElementById("sys-free").textContent = `${freeKiB} KiB (${s.free_ram_bytes.toLocaleString()} B)`;
+          document.getElementById("sys-used").textContent = `${usedKiB} KiB (${s.used_ram_bytes.toLocaleString()} B)`;
+          document.getElementById("sys-cpu").textContent = `${s.cpu_temp_celsius.toFixed(1)} °C`;
+          document.getElementById("sys-up").textContent = fmtUptime(s.uptime_seconds);
+        }
+        if (data.network && data.network.rssi_dbm != null) {
+          document.getElementById("sys-rssi").textContent = `${data.network.rssi_dbm} dBm`;
+        }
+      } catch (err) {
+        console.warn("System status fetch failed:", err);
+      }
+    }
+
+    function fmtTime(ts) {
+      if (!ts || ts < 1000000000) return `${ts}s (unsynced)`;
+      return new Date(ts * 1000).toLocaleString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        timeZoneName: "short",
+      });
+    }
+
+    function describeVoc(voc) {
+      if (voc < 85) return "Cleaner than 24h baseline (100)";
+      if (voc <= 115) return "At typical 24h baseline (100)";
+      if (voc <= 200) return "Moderately elevated vs baseline (100)";
+      return "High VOC event vs baseline (100)";
+    }
+
+    function drawChart(svgId, series, color, baseline = null) {
+      const svg = document.getElementById(svgId);
+      if (!series.length) { svg.innerHTML = ""; return; }
+      const values = baseline !== null ? [...series, baseline] : series;
+      const min = Math.min(...values);
+      const max = Math.max(...values);
+      const span = max - min || 1;
+      const toY = v => 64 - ((v - min) / span) * 58;
+
+      let baselineLine = "";
+      if (baseline !== null) {
+        const by = toY(baseline).toFixed(1);
+        baselineLine = `<line x1="0" y1="${by}" x2="300" y2="${by}" stroke="#64748b" stroke-width="1" stroke-dasharray="4 3" />`;
+      }
+
+      const pts = series.map((v, i) => {
+        const x = series.length === 1 ? 150 : (i / (series.length - 1)) * 300;
+        const y = toY(v);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      svg.innerHTML = `${baselineLine}<polyline fill="none" stroke="${color}" stroke-width="2" points="${pts}" />`;
+    }
+
+    function parseMetric(text, name, labelFilter = "") {
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const pattern = labelFilter
+        ? new RegExp(`^${escaped}\\{[^}]*${labelFilter}[^}]*\\}\\s+([0-9eE.+-]+)`, "m")
+        : new RegExp(`^${escaped}\\s+([0-9eE.+-]+)`, "m");
+      const match = text.match(pattern);
+      return match ? parseFloat(match[1]) : null;
+    }
+
+    async function loadLiveMetrics() {
+      try {
+        const res = await fetch("/metrics");
+        const text = await res.text();
+        const co2 = parseMetric(text, "air_quality_co2_ppm");
+        const voc = parseMetric(text, "air_quality_voc_index");
+        const temp = parseMetric(text, "air_quality_temperature_celsius", 'sensor_id="sht4x"');
+        const rh = parseMetric(text, "air_quality_relative_humidity_percentage", 'sensor_id="sht4x"');
+        const pm25 = parseMetric(text, "air_quality_pm2p5_microgram_per_cubic_meter");
+
+        if (co2 !== null) document.getElementById("val-co2").textContent = `${Math.round(co2)} ppm`;
+        if (voc !== null) {
+          document.getElementById("val-voc").textContent = `${Math.round(voc)}`;
+          document.getElementById("sub-voc").textContent = describeVoc(voc);
+        }
+        if (temp !== null) document.getElementById("val-temp").textContent = `${temp.toFixed(1)} °C`;
+        if (rh !== null) document.getElementById("val-rh").textContent = `${rh.toFixed(1)} %`;
+        if (pm25 !== null) document.getElementById("val-pm25").textContent = `${pm25.toFixed(1)}`;
+      } catch (err) {
+        console.warn("Live metrics fetch failed:", err);
+      }
+    }
+
+    async function loadLogs() {
+      const status = document.getElementById("status");
+      try {
+        const res = await fetch("/api/v1/logs");
+        const data = await res.json();
+        const logs = data.logs || [];
+        status.textContent = `Showing ${logs.length} of ${data.current_log_count ?? logs.length} stored EEPROM record(s) (start index: ${data.log_start_index ?? 0}, newest first).`;
+
+        const chrono = [...logs].reverse();
+        drawChart("chart-co2", chrono.map(r => r.co2), "#38bdf8");
+        drawChart("chart-voc", chrono.map(r => r.voc), "#facc15", 100);
+        drawChart("chart-temp", chrono.map(r => r.temp), "#fb923c");
+        drawChart("chart-rh", chrono.map(r => r.rh), "#34d399");
+        drawChart("chart-pm25", chrono.map(r => r.pm2_5), "#c084fc");
+
+        const tbody = document.getElementById("log-rows");
+        tbody.innerHTML = logs.map(r => `
+          <tr>
+            <td>${fmtTime(r.ts)}</td>
+            <td>${r.co2}</td>
+            <td>${r.voc}</td>
+            <td>${r.temp.toFixed(1)}</td>
+            <td>${r.rh.toFixed(1)}</td>
+            <td>${r.pm1.toFixed(1)}</td>
+            <td>${r.pm2_5.toFixed(1)}</td>
+            <td>${r.pm4.toFixed(1)}</td>
+            <td>${r.pm10.toFixed(1)}</td>
+          </tr>
+        `).join("");
+      } catch (err) {
+        status.textContent = `Error loading logs: ${err}`;
+      }
+    }
+
+    async function resetLogs() {
+      const token = prompt("Enter API_UPDATE_PASSWORD to clear all EEPROM logs:");
+      if (!token) return;
+      const res = await fetch("/api/v1/logs/reset", {
+        method: "POST",
+        headers: { "X-Update-Token": token }
+      });
+      if (res.ok) {
+        await loadLogs();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(`Reset failed: ${data.message || res.status}`);
+      }
+    }
+
+    loadSystemStatus();
+    loadLiveMetrics();
+    loadLogs();
+    setInterval(loadSystemStatus, 5000);
+    setInterval(loadLiveMetrics, 10000);
+    setInterval(loadLogs, 60000);
+  </script>
+</body>
+</html>

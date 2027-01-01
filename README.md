@@ -1,6 +1,6 @@
 # PicoAirQualityMon
 
-CircuitPython air quality monitor running on a **Raspberry Pi Pico 2 W** (RP2350) with an OLED display, EEPROM logging, a Prometheus `/metrics` endpoint, a web UI, and Wi-Fi Over-The-Air (OTA) project deployment.
+CircuitPython air quality monitor running on a **Raspberry Pi Pico 2 W** (RP2350) with an OLED display, EEPROM logging, a Prometheus `/metrics` endpoint, a live web dashboard, and Wi-Fi Over-The-Air (OTA) project deployment.
 
 ## Hardware & I2C Devices
 
@@ -57,13 +57,13 @@ CIRCUITPYTHON_VERSION = "11.0.1"
 
 ---
 
-## Deploying Updates (`deploy.py`)
+## Deploying Updates & Running Tests (`deploy.py`)
 
-> **Thonny Interpreter Note:** Always make sure Thonny's bottom-right interpreter is set to **Local Python 3** before running `deploy.py`. Only switch to **CircuitPython (generic)** when viewing the Pico's live serial console or copying `./lib` over USB.
+> **Thonny Interpreter Note:** Always make sure Thonny's bottom-right interpreter is set to **Local Python 3** before running `deploy.py` or local unit tests. Only switch to **CircuitPython (generic)** when viewing the Pico's live serial console or copying `./lib` over USB.
 
-`deploy.py` runs unit tests (if `tests/` exists), validates Python syntax, updates `./lib` if `requirements.txt`, `vendor_lib/`, or `CIRCUITPYTHON_VERSION` changed, and uploads only modified project files over Wi-Fi using SHA-256 hash tracking (`.deploy_state.json`).
+`deploy.py` runs the local unit test suite (`tests/`), validates Python syntax, updates `./lib` if `requirements.txt`, `vendor_lib/`, or `CIRCUITPYTHON_VERSION` changed, and uploads only modified project files over Wi-Fi using SHA-256 hash tracking (`.deploy_state.json`).
 
-* **Standard Wi-Fi OTA deploy (modified project files only):**
+* **Standard Wi-Fi OTA deploy (runs tests, then uploads modified project files):**
   ```bash
   python deploy.py
   ```
@@ -75,8 +75,22 @@ CIRCUITPYTHON_VERSION = "11.0.1"
   ```bash
   python deploy.py --lib-only
   ```
+* **Run local unit tests standalone (in Local Python 3):**
+  ```bash
+  python -m unittest discover -s tests -v
+  ```
 
 > **Note on Library Updates:** If `requirements.txt`, `vendor_lib/`, or `CIRCUITPYTHON_VERSION` changes, `deploy.py` updates your local `./lib` folder automatically. Copy `./lib` to `CIRCUITPY/lib` in **USB Drive Mode** (`GP15` -> `GND`), then switch back to Wi-Fi OTA mode. If the Pico is offline or in USB Drive Mode when running `python deploy.py`, it automatically falls back to `--lib-only` mode and saves local state.
+
+---
+
+## Web Dashboard (`static/index.htm`)
+
+Opening `http://<PICO_IP>/` in a browser serves a self-contained dashboard with zero external dependencies:
+
+* **Live Telemetry Cards (polled every 10s from `/metrics`):** Displays real-time **CO₂**, **VOC Index** (with a `100` baseline reference line and qualitative air-quality status), **Temperature**, **Humidity**, and **PM2.5**.
+* **System Health Bar (polled every 5s from `/api/v1/system/status`):** Displays free/used heap (`KiB` and bytes), RP2350 CPU temperature, Wi-Fi RSSI, and uptime.
+* **EEPROM History & Sparklines (polled every 60s from `/api/v1/logs`):** Plots historical trend sparklines, lists all stored records in reverse-chronological order with local date/time/timezone formatting, and includes a token-protected **Reset Logs** button.
 
 ---
 
@@ -86,9 +100,9 @@ CIRCUITPYTHON_VERSION = "11.0.1"
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | None | Serves `static/index.htm` |
 | `GET` | `/metrics` | None | Prometheus text-format metrics (`CO2`, `VOC`, `Temp`, `RH`, `PM`) |
-| `GET` | `/api/v1/logs` | None | Returns ordered EEPROM log entries (supports `?limit=N`) |
+| `GET` | `/api/v1/logs` | None | Streams ordered EEPROM log entries via chunked JSON (supports `?limit=N`) |
 | `POST` | `/api/v1/logs/reset` | `X-Update-Token` | Clears all stored EEPROM logs |
-| `GET` | `/api/v1/system/status` | None | Filesystem mode, uptime, free RAM, CPU temp, Wi-Fi RSSI, sensor config |
+| `GET` | `/api/v1/system/status` | None | Filesystem mode, uptime, free/used RAM (`KiB`/bytes), CPU temp, Wi-Fi RSSI, sensor config |
 | `POST` | `/api/v1/system/update` | `X-Update-Token` | Queues a file (`X-Filename`) for deferred flash write |
 | `GET` | `/api/v1/system/update_status` | None | Reports `pending_writes` queue depth and `last_write_error` |
 | `POST` | `/api/v1/system/reboot` | `X-Update-Token` | Triggers `supervisor.reload()` |
